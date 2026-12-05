@@ -39,7 +39,7 @@ def _simulate_steps(duration, dt, policy, initial_state, mass, length):
     while start < duration:
         step += 1
         stop = min(step * dt, duration)
-        torque = policy(state, start, mass, length)
+        torque = policy(state)
         solution = integrate.solve_ivp(
             pendulum,
             (start, stop),

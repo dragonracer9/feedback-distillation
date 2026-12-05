@@ -1,4 +1,5 @@
-from .sim import control, simulate
+from .sim import simulate
+from .control import policy as control
 
 
 def main() -> None:

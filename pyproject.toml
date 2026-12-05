@@ -1,0 +1,25 @@
+[project]
+name = "sim"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Vikram Damani", email = "vikram.damani@wingtra.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pyside6>=6.12.1",
+    "scipy>=1.18.1",
+]
+
+[project.scripts]
+sim = "sim:main"
+
+[project.gui-scripts]
+sim-gui = "sim.gui:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"

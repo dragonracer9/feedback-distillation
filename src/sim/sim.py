@@ -1,5 +1,5 @@
-from scipy import integrate
 import numpy as np
+from scipy import integrate
 
 GRAVITY = 10
 DAMPING = 0

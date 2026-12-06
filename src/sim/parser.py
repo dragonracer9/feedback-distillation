@@ -1,6 +1,9 @@
 import ast
 from pathlib import Path
 
+from numpy import isin
+from scipy.integrate._ivp.rk import validate_max_step
+
 from .config import read_config
 from .definitions import ALLOWED_FUNCTIONS, Symbol
 
@@ -29,6 +32,19 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
     errors = []
 
     class NodeValidator(ast.NodeVisitor):
+
+        def is_integer_literal_helper(self, node: ast.AST) -> bool:
+            if isinstance(node, ast.Constant):
+                return type(node.value) is int
+
+            if isinstance(node, ast.UnaryOp):
+                return (
+                    isinstance(node.op, (ast.USub, ast.UAdd))
+                    and isinstance(node.operand, ast.Constant)
+                    and type(node.operand.value) is int
+                )
+
+            return False
 
         def generic_visit(self, node: ast.AST) -> None:
             errors.append(f"Unknown expression of type {type(node)}.")
@@ -89,6 +105,41 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
             for argument in node.args:
                 self.visit(argument)
 
+        def validate_selection(self, elt):
+            if isinstance(elt, ast.Slice):
+                for bound in (elt.upper, elt.lower):
+                    if bound is not None and (
+                        not self.is_integer_literal_helper(bound)
+                    ):
+                        errors.append(
+                            f"Incorrect slice formatting for {elt} at {elt.lineno}:{elt.col_offset}."
+                        )
+                if elt.step is not None:
+                    errors.append("Custom steps as of yet unsupported.")
+
+            elif not self.is_integer_literal_helper(elt):
+                errors.append(
+                    f"Noninteger index {elt} at {elt.lineno}:{elt.col_offset} (unsupported even if mathematically possible)."
+                )
+
+        def validate_subscript(self, node: ast.Subscript) -> None:
+            slice = node.slice
+
+            if isinstance(slice, ast.Tuple):
+                if not slice.elts:
+                    errors.append("An index tuple cannot be empty")
+                    return
+
+                for elt in slice.elts:
+                    self.validate_selection(elt)
+
+            else:
+                self.validate_selection(slice)
+
+        def visit_Subscript(self, node: ast.Subscript) -> None:
+            self.visit(node.value)
+            self.validate_subscript(node)
+
     NodeValidator().visit(tree)
     return errors
 
@@ -96,3 +147,5 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
 if __name__ == "__main__":  # debugging help
     path = Path("./conf.yaml")
     load_conf(path)
+    for source in ("velocity[0]", "velocity[0:2]", "A[0, 1]"):
+        print(ast.dump(parse_expr(source), indent=2))

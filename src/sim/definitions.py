@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.special import expit
 
 type NumericValue = float | NDArray[np.float64]
 
@@ -36,6 +37,61 @@ ALLOWED_FUNCTIONS = {
     "norm_l2": 1,
     "sum": 1,
     "solve": 2,
+}
+
+UNARY_ELEMENTWISE_FUNCTIONS = (
+    "sqrt",
+    "sin",
+    "cos",
+    "tan",
+    "asin",
+    "acos",
+    "atan",
+    "sinh",
+    "cosh",
+    "tanh",
+    "asinh",
+    "acosh",
+    "atanh",
+    "exp",
+    "log",
+    "sigmoid",
+    "abs",
+    "sign",
+)
+
+
+FUNCTION_IMPLEMENTATIONS = {
+    "sin": np.sin,
+    "cos": np.cos,
+    "tan": np.tan,
+    "asin": np.arcsin,
+    "acos": np.arccos,
+    "atan": np.arctan,
+    "atan2": np.arctan2,
+    "sqrt": np.sqrt,
+    "exp": np.exp,
+    "log": np.log,
+    "abs": np.abs,
+    "sign": np.sign,
+    "clip": np.clip,
+    "sinh": np.sinh,
+    "cosh": np.cosh,
+    "tanh": np.tanh,
+    "asinh": np.arcsinh,
+    "acosh": np.arccosh,
+    "atanh": np.arctanh,
+    "sigmoid": expit,
+    "transpose": np.transpose,
+    "tr": np.trace,
+    "dot": np.dot,
+    "cross": np.cross,
+    "sum": np.sum,
+    "min": np.min,
+    "max": np.max,
+    "solve": np.linalg.solve,
+    "norm_l1": lambda x: np.linalg.norm(x, ord=1),
+    "norm_l2": lambda x: np.linalg.norm(x, ord=2),
 }
 
 

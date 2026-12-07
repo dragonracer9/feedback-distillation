@@ -1,38 +1,20 @@
 import ast
 
-from .definitions import ALLOWED_FUNCTIONS, Shape, Symbol
-
-
-def is_integer_literal(node: ast.AST) -> bool:
-    if isinstance(node, ast.Constant):
-        return type(node.value) is int
-
-    if isinstance(node, ast.UnaryOp):
-        return (
-            isinstance(node.op, (ast.USub, ast.UAdd))
-            and isinstance(node.operand, ast.Constant)
-            and type(node.operand.value) is int
-        )
-
-    return False
-
-
-def exract_integer_literal(node: ast.AST) -> int | None:
-    if isinstance(node, ast.Constant) and type(node.value) is int:
-        return int(node.value)
-
-    if isinstance(node, ast.UnaryOp) and (
-        isinstance(node.op, (ast.USub, ast.UAdd))
-        and isinstance(node.operand, ast.Constant)
-        and type(node.operand.value) is int
-    ):
-        return (
-            -int(node.operand.value)
-            if isinstance(node.op, ast.USub)
-            else int(node.operand.value)
-        )
-
-    return None
+from .definitions import (
+    ALLOWED_FUNCTIONS,
+    FUNCTION_IMPLEMENTATIONS,
+    UNARY_ELEMENTWISE_FUNCTIONS,
+    Shape,
+    State,
+    Symbol,
+)
+from .helpers import (
+    exract_integer_literal,
+    is_integer_literal,
+    is_mat,
+    is_scalar,
+    is_vec,
+)
 
 
 def parse_expr(expr: str) -> ast.expr:
@@ -51,7 +33,8 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
         def visit_Constant(self, node: ast.Constant) -> None:
             if not type(node.value) in (int, float, complex):
                 errors.append(
-                    f"Constant of type {type(node.value).__name__} at node {node.lineno}:{node.col_offset+1} unsupported"  # %% [markdown] does this identify the node?
+                    f"Constant of type {type(node.value).__name__} at node {node.lineno}"
+                    f":{node.col_offset+1} unsupported"  # %% [markdown] does this identify the node?
                 )
 
         def visit_Name(self, node: ast.Name):
@@ -73,7 +56,8 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
                 ast.MatMult,
             ):
                 errors.append(
-                    f"Binary Op of type {type(node.op).__name__} at node {node.lineno}:{node.col_offset+1} is not supported"
+                    f"Binary Op of type {type(node.op).__name__} at node {node.lineno}"
+                    f":{node.col_offset+1} is not supported"
                 )
             self.visit(node.left)
             self.visit(node.right)
@@ -81,22 +65,33 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
         def visit_UnaryOp(self, node: ast.UnaryOp) -> None:
             if not type(node.op) in (ast.USub, ast.UAdd):
                 errors.append(
-                    f"Unary Op of type {type(node.op).__name__} at node {node.lineno}:{node.col_offset+1} unsupported"
+                    f"Unary Op of type {type(node.op).__name__} at node {node.lineno}:"
+                    f"{node.col_offset+1} unsupported"
                 )
             self.visit(node.operand)
 
         def visit_Call(self, node: ast.Call) -> None:
             if not isinstance(node.func, ast.Name):
-                error = f"Unknown function at {node.lineno}:{node.col_offset+1}. Bare function name expected."
+                error = (
+                    f"Unknown function at {node.lineno}:{node.col_offset+1}. "
+                    f"Bare function name expected."
+                )
                 if isinstance(node.func, ast.Attribute):
-                    error += "\nAttributes such as, for example, $np.sin$ are disallowed. Use raw function names instead."
+                    error += (
+                        "\nAttributes such as, for example, $np.sin$ are disallowed. "
+                        "Use raw function names instead."
+                    )
                 errors.append(error)
-
-            assert isinstance(node.func, ast.Name)
+                return
 
             if not node.func.id in ALLOWED_FUNCTIONS:
                 errors.append(
                     f"Unknown function of type {node.func.id} at {node.lineno}:{node.col_offset+1}."
+                )
+            elif len(node.args) != ALLOWED_FUNCTIONS[node.func.id]:
+                errors.append(
+                    f"{node.func.id} expects {ALLOWED_FUNCTIONS[node.func.id]} arguments, "
+                    f"got {len(node.args)}"
                 )
             if node.keywords:
                 errors.append(f"{node.func.id} does not accept keyword arguments")
@@ -116,7 +111,8 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
 
             elif not is_integer_literal(elt):
                 errors.append(
-                    f"Noninteger index {elt} at {elt.lineno}:{elt.col_offset} (unsupported even if mathematically possible)."
+                    f"Noninteger index {elt} at {elt.lineno}:{elt.col_offset}"
+                    f" (unsupported even if mathematically possible)."
                 )
 
         def validate_subscript(self, node: ast.Subscript) -> None:
@@ -141,21 +137,10 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
     return errors
 
 
-def is_scalar(shape: Shape) -> bool:
-    return shape == ()
-
-
-def is_vec(shape: Shape) -> bool:
-    return len(shape) == 1
-
-
-def is_mat(shape: Shape) -> bool:
-    return len(shape) == 2
-
-
 def arithmetic_shape(left: Shape, right: Shape) -> Shape:
     """
-    Infer shape of arithmetic binary operation from left and right operands excluding matrix multiplication.
+    Infer shape of arithmetic binary operation from left and right operands
+    excluding matrix multiplication.
 
     > [!remark] for vector valued operands, an elementwise operation is presumed
     """
@@ -178,7 +163,8 @@ def matmul_shape(left: Shape, right: Shape) -> Shape:
             return ()
         else:
             raise ArithmeticError(
-                f"Dot product of elements of two different vector spaces of dimensions {left}, {right} attempted"
+                f"Dot product of elements of two different vector spaces of dimensions {left}"
+                f", {right} attempted"
             )
     elif is_mat(left):
         if is_vec(right):
@@ -268,6 +254,84 @@ def subscript_shape(node: ast.Subscript, symbols: dict[str, Symbol]) -> Shape:
     return result + value_shape[len(selections) :]
 
 
+def infer_call_shape(node: ast.Call, symbols: dict[str, Symbol]) -> Shape:
+    assert isinstance(node.func, ast.Name)  # should never trigger, but silences Pyright
+    if node.func.id in UNARY_ELEMENTWISE_FUNCTIONS:
+        return infer_shape(
+            node.args[0], symbols
+        )  # Assuming the ast has been validated before
+    elif node.func.id == "transpose":
+        shape = infer_shape(node.args[0], symbols)
+        return shape[::-1]
+    elif node.func.id == "atan2":
+        left = infer_shape(node.args[0], symbols)
+        right = infer_shape(node.args[1], symbols)
+        return arithmetic_shape(left, right)
+    elif node.func.id == "clip":
+        value = infer_shape(node.args[0], symbols)
+        lower = infer_shape(node.args[1], symbols)
+        upper = infer_shape(node.args[2], symbols)
+        return arithmetic_shape(arithmetic_shape(value, lower), upper)
+    elif node.func.id == "dot":
+        left = infer_shape(node.args[0], symbols)
+        right = infer_shape(node.args[1], symbols)
+        if is_vec(left) and is_vec(right) and left == right:
+            return ()
+        else:
+            raise ArithmeticError(
+                f"Left and right arguments of dot product must be vectors of same dimension,"
+                f" got <{left},{right}>"
+            )
+    elif node.func.id == "cross":
+        left = infer_shape(node.args[0], symbols)
+        right = infer_shape(node.args[1], symbols)
+        if left == right == (3,):
+            return left
+        else:
+            raise ArithmeticError(
+                f"Left and right arguments of cross product must be vectors of same dimension "
+                f"(3), got {left}x{right}"
+            )
+    elif node.func.id in ("sum", "min", "max", "norm_l1", "norm_l2"):
+        shape = infer_shape(node.args[0], symbols)
+        if not is_vec(shape):
+            raise ArithmeticError("Expected a vector")
+        if node.func.id in ("min", "max") and shape[0] == 0:
+            raise ArithmeticError(f"{node.func.id} requires a nonempty vector")
+        return ()
+
+    elif node.func.id == "tr":
+        shape = infer_shape(node.args[0], symbols)
+        if is_mat(shape) and shape[0] != 0 and shape[0] == shape[1]:
+            return ()
+        else:
+            raise ValueError(
+                f"Trace requires non-empy, square matrix, got shape {shape}."
+            )
+    elif node.func.id == "solve":
+        mat_shape = infer_shape(node.args[0], symbols)
+        rhs_shape = infer_shape(node.args[1], symbols)
+        if not is_mat(mat_shape):
+            raise ValueError("First argument of solve must be a matrix")
+
+        if mat_shape[0] != mat_shape[1]:
+            raise ValueError("First argument of solve must be square")
+
+        if not (is_vec(rhs_shape) or is_mat(rhs_shape)):
+            raise ValueError("Second argument must be a vector or matrix")
+
+        if mat_shape[0] == rhs_shape[0]:
+            return rhs_shape
+        else:
+            raise ArithmeticError(
+                f"Unsolvable linear system at {node.lineno}:{node.col_offset+1}. "
+                f"Incompatible shapes: {mat_shape}, {rhs_shape}."
+            )
+
+    else:
+        raise NotImplementedError("not implemented yet")
+
+
 def infer_shape(node: ast.AST, symbols: dict[str, Symbol]) -> Shape:
     if isinstance(node, ast.Constant):
         return ()
@@ -286,10 +350,40 @@ def infer_shape(node: ast.AST, symbols: dict[str, Symbol]) -> Shape:
             raise NotImplementedError(f"Shape inference for {type(node.op).__name__}")
     elif isinstance(node, ast.Subscript):
         return subscript_shape(node, symbols)
+    elif isinstance(node, ast.Call):
+        return infer_call_shape(node, symbols)
     else:
         raise NotImplementedError(
             f"Shape inference not implemeented for {type(node).__name__}"
         )
+
+
+def validate_dynamics(
+    dynamics: dict[str, str],
+    states: dict[str, State],
+    symbols: dict[str, Symbol],
+) -> dict[str, ast.expr]:
+    missing = states.keys() - dynamics.keys()
+    extra = dynamics.keys() - states.keys()
+
+    if missing or extra:
+        raise ValueError(
+            f"Missing dynamics: {sorted(missing)}; " f"unknown states: {sorted(extra)}"
+        )
+
+    equations = {}
+
+    for state, derivative in dynamics.items():
+        tree = parse_expr(derivative)
+        if errors := validate_tree(tree, symbols):
+            raise ValueError(f"Invalid dynamics for {state!r}: " + "; ".join(errors))
+        if (shape := infer_shape(tree, symbols)) != states[state].shape:
+            raise ValueError(
+                f"Dynamics for {state!r}: "
+                f"expected shape {states[state].shape}, got {shape}"
+            )
+        equations[state] = tree
+    return equations
 
 
 if __name__ == "__main__":  # debugging help

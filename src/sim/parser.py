@@ -1,26 +1,38 @@
 import ast
-from pathlib import Path
 
-from numpy import isin
-from scipy.integrate._ivp.rk import validate_max_step
-
-from .config import read_config
-from .definitions import ALLOWED_FUNCTIONS, Symbol
+from .definitions import ALLOWED_FUNCTIONS, Shape, Symbol
 
 
-def load_conf(path: Path):
-    states, inputs, constants, parameters = read_config(path)
+def is_integer_literal(node: ast.AST) -> bool:
+    if isinstance(node, ast.Constant):
+        return type(node.value) is int
 
-    symbols: dict[str, Symbol] = {}
+    if isinstance(node, ast.UnaryOp):
+        return (
+            isinstance(node.op, (ast.USub, ast.UAdd))
+            and isinstance(node.operand, ast.Constant)
+            and type(node.operand.value) is int
+        )
 
-    for symbol in (states, inputs, constants, parameters):
-        duplicates = symbols.keys() & symbol.keys()
-        if duplicates:
-            raise ValueError(f"Duplicate items: {sorted(duplicates)}")
-        symbols.update(symbol)
+    return False
 
-    tree = parse_expr("-2 * gravity / length * sin(theta)")  # placeholder
-    return validate_tree(tree, symbols)
+
+def exract_integer_literal(node: ast.AST) -> int | None:
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return int(node.value)
+
+    if isinstance(node, ast.UnaryOp) and (
+        isinstance(node.op, (ast.USub, ast.UAdd))
+        and isinstance(node.operand, ast.Constant)
+        and type(node.operand.value) is int
+    ):
+        return (
+            -int(node.operand.value)
+            if isinstance(node.op, ast.USub)
+            else int(node.operand.value)
+        )
+
+    return None
 
 
 def parse_expr(expr: str) -> ast.expr:
@@ -32,19 +44,6 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
     errors = []
 
     class NodeValidator(ast.NodeVisitor):
-
-        def is_integer_literal_helper(self, node: ast.AST) -> bool:
-            if isinstance(node, ast.Constant):
-                return type(node.value) is int
-
-            if isinstance(node, ast.UnaryOp):
-                return (
-                    isinstance(node.op, (ast.USub, ast.UAdd))
-                    and isinstance(node.operand, ast.Constant)
-                    and type(node.operand.value) is int
-                )
-
-            return False
 
         def generic_visit(self, node: ast.AST) -> None:
             errors.append(f"Unknown expression of type {type(node)}.")
@@ -108,16 +107,14 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
         def validate_selection(self, elt):
             if isinstance(elt, ast.Slice):
                 for bound in (elt.upper, elt.lower):
-                    if bound is not None and (
-                        not self.is_integer_literal_helper(bound)
-                    ):
+                    if bound is not None and (not is_integer_literal(bound)):
                         errors.append(
                             f"Incorrect slice formatting for {elt} at {elt.lineno}:{elt.col_offset}."
                         )
                 if elt.step is not None:
                     errors.append("Custom steps as of yet unsupported.")
 
-            elif not self.is_integer_literal_helper(elt):
+            elif not is_integer_literal(elt):
                 errors.append(
                     f"Noninteger index {elt} at {elt.lineno}:{elt.col_offset} (unsupported even if mathematically possible)."
                 )
@@ -144,8 +141,157 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
     return errors
 
 
+def is_scalar(shape: Shape) -> bool:
+    return shape == ()
+
+
+def is_vec(shape: Shape) -> bool:
+    return len(shape) == 1
+
+
+def is_mat(shape: Shape) -> bool:
+    return len(shape) == 2
+
+
+def arithmetic_shape(left: Shape, right: Shape) -> Shape:
+    """
+    Infer shape of arithmetic binary operation from left and right operands excluding matrix multiplication.
+
+    > [!remark] for vector valued operands, an elementwise operation is presumed
+    """
+    if left == right:
+        return left
+    if left == ():
+        return right
+    if right == ():
+        return left
+    raise ArithmeticError(
+        f"Incompatible shapes for arithmetic operation (l:{left}, r:{right})"
+    )
+
+
+def matmul_shape(left: Shape, right: Shape) -> Shape:
+    if is_scalar(left) or is_scalar(right):
+        raise ArithmeticError(f"@ requires vectors or matrices, got {left} and {right}")
+    if is_vec(left) and is_vec(right):
+        if left[0] == right[0]:
+            return ()
+        else:
+            raise ArithmeticError(
+                f"Dot product of elements of two different vector spaces of dimensions {left}, {right} attempted"
+            )
+    elif is_mat(left):
+        if is_vec(right):
+            if right[0] == left[1]:
+                return (left[0],)
+            else:
+                raise ArithmeticError(
+                    f"Incompatible Matrix-Vector multiplication with shapes {left} @ {right}."
+                )
+        elif is_mat(right):
+            if left[1] == right[0]:
+                return (left[0], right[1])
+            else:
+                raise ArithmeticError(
+                    f"Incompatible Mat-Mat multiplication with shapes {left} @ {right}."
+                )
+        else:
+            raise NotImplementedError(
+                f"Attempted tensor multiplication with shapes {left} @ {right} not implemented."
+            )
+    elif is_mat(right):
+        if is_vec(left):
+            if left[0] == right[0]:
+                return (right[1],)
+            else:
+                raise ArithmeticError(
+                    f"Incompatible Matrix-Vector multiplication with shapes {left} @ {right}."
+                )
+        else:
+            raise NotImplementedError(
+                f"Attempted tensor multiplication with shapes {left} @ {right} not implemented."
+            )
+    else:
+        raise NotImplementedError(
+            f"Attempted tensor multiplication with shapes {left} @ {right} not implemented."
+        )
+
+
+def per_axis_shape(selection: ast.expr, length: int) -> Shape:
+
+    if is_integer_literal(selection):
+        if (index := exract_integer_literal(selection)) is None:
+            raise ValueError("Not a valid integer slice.")
+        if -length <= index < length:
+            return ()
+        else:
+            raise IndexError(
+                f"Slice index out of bounds at {selection.lineno}:{selection.col_offset+1}."
+            )
+    elif isinstance(selection, ast.Slice):
+        upper = None
+        if selection.upper is not None:
+            upper = exract_integer_literal(selection.upper)
+            if upper is None:
+                raise ValueError("Slice upper bound must be an integer.")
+
+        lower = None
+        if selection.lower is not None:
+            lower = exract_integer_literal(selection.lower)
+            if lower is None:
+                raise ValueError("Slice lower bound must be an integer.")
+        start, stop, step = slice(lower, upper).indices(length)
+        return (len(range(start, stop, step)),)
+    else:
+        raise IndexError("Unknown indexing type")
+
+
+def subscript_shape(node: ast.Subscript, symbols: dict[str, Symbol]) -> Shape:
+    value_shape = infer_shape(node.value, symbols)
+    if not (is_vec(value_shape) or is_mat(value_shape)):
+        raise IndexError(
+            f"Indexing not supported for non-tensor types ({node.lineno}:{node.col_offset+1})"
+        )
+    selections = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+
+    if not selections:
+        raise IndexError("Empty index tuple")
+
+    if len(selections) > len(value_shape):
+        raise IndexError("Too many indices")
+
+    result: Shape = ()
+
+    for axis, selection in enumerate(selections):
+        result += per_axis_shape(selection, value_shape[axis])
+
+    return result + value_shape[len(selections) :]
+
+
+def infer_shape(node: ast.AST, symbols: dict[str, Symbol]) -> Shape:
+    if isinstance(node, ast.Constant):
+        return ()
+    elif isinstance(node, ast.Name):
+        return symbols[node.id].shape
+    elif isinstance(node, ast.UnaryOp):
+        return infer_shape(node.operand, symbols)
+    elif isinstance(node, ast.BinOp):
+        lshape = infer_shape(node.left, symbols)
+        rshape = infer_shape(node.right, symbols)
+        if isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
+            return arithmetic_shape(lshape, rshape)
+        elif isinstance(node.op, ast.MatMult):
+            return matmul_shape(lshape, rshape)
+        else:
+            raise NotImplementedError(f"Shape inference for {type(node.op).__name__}")
+    elif isinstance(node, ast.Subscript):
+        return subscript_shape(node, symbols)
+    else:
+        raise NotImplementedError(
+            f"Shape inference not implemeented for {type(node).__name__}"
+        )
+
+
 if __name__ == "__main__":  # debugging help
-    path = Path("./conf.yaml")
-    load_conf(path)
     for source in ("velocity[0]", "velocity[0:2]", "A[0, 1]"):
         print(ast.dump(parse_expr(source), indent=2))

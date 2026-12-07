@@ -62,3 +62,5 @@ class Constant:
 
 
 type Symbol = State | Input | Parameter | Constant
+
+type Shape = tuple[int, ...]

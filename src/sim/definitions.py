@@ -1,3 +1,4 @@
+import ast
 from dataclasses import dataclass
 
 import numpy as np
@@ -115,6 +116,15 @@ class Parameter:
 class Constant:
     shape: tuple[int, ...]
     value: NumericValue
+
+
+@dataclass
+class Model:
+    states: dict[str, State]
+    inputs: dict[str, Input]
+    parameters: dict[str, Parameter]
+    constants: dict[str, Constant]
+    dynamics: dict[str, ast.expr]
 
 
 type Symbol = State | Input | Parameter | Constant

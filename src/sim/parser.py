@@ -2,7 +2,6 @@ import ast
 
 from .definitions import (
     ALLOWED_FUNCTIONS,
-    FUNCTION_IMPLEMENTATIONS,
     UNARY_ELEMENTWISE_FUNCTIONS,
     Shape,
     State,

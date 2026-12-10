@@ -385,6 +385,22 @@ def validate_dynamics(
     return equations
 
 
+def validate_outputs(
+    outputs: dict[str, str], symbols: dict[str, Symbol]
+) -> dict[str, tuple[ast.expr, Shape]]:
+    equations = {}
+
+    for output, expression in outputs.items():
+        tree = parse_expr(expression)
+        if errors := validate_tree(tree, symbols):
+            raise ValueError(
+                f"Invalid output equations for {output!r}: " + "; ".join(errors)
+            )
+        shape = infer_shape(tree, symbols)
+        equations[output] = (tree, shape)
+    return equations
+
+
 if __name__ == "__main__":  # debugging help
     for source in ("velocity[0]", "velocity[0:2]", "A[0, 1]"):
         print(ast.dump(parse_expr(source), indent=2))

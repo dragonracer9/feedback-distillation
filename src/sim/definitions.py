@@ -125,6 +125,7 @@ class Model:
     parameters: dict[str, Parameter]
     constants: dict[str, Constant]
     dynamics: dict[str, ast.expr]
+    outputs: dict[str, tuple[ast.expr, Shape]]
 
 
 type Symbol = State | Input | Parameter | Constant

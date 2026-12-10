@@ -5,14 +5,19 @@ import numpy as np
 import yaml
 
 from .definitions import Constant, Input, Model, NumericValue, Parameter, State, Symbol
-from .parser import validate_dynamics
+from .parser import validate_dynamics, validate_outputs
 
 
 def read_value(raw_value, shape: tuple) -> NumericValue:
+    if raw_value is None:
+        raise ValueError("Expected a numeric value, got None.")
+
     value = np.asarray(raw_value, dtype=np.float64)
 
     if value.shape != shape:
         raise ValueError(f"Expected input of shape {shape}, got {value.shape}.")
+    if not np.isfinite(value).all():
+        raise ValueError("Expected finite numeric values.")
 
     return value.item() if shape == () else value
 
@@ -48,11 +53,12 @@ def read_config(path):
                 ),
             )
         dynamics = raw.get("dynamics", {})
-    return states, inputs, constants, parameters, dynamics
+        outputs = raw.get("outputs", {})
+    return states, inputs, constants, parameters, dynamics, outputs
 
 
 def load_conf(path: Path) -> Model:
-    states, inputs, constants, parameters, dynamics = read_config(path)
+    states, inputs, constants, parameters, dynamics, out = read_config(path)
     symbols: dict[str, Symbol] = {}
     for symbol in (states, inputs, constants, parameters):
         duplicates = symbols.keys() & symbol.keys()
@@ -61,12 +67,14 @@ def load_conf(path: Path) -> Model:
         symbols.update(symbol)
 
     equations = validate_dynamics(dynamics, states, symbols)
+    outputs = validate_outputs(out, symbols)
     return Model(
         states=states,
         inputs=inputs,
         parameters=parameters,
         constants=constants,
         dynamics=equations,
+        outputs=outputs,
     )
 
 

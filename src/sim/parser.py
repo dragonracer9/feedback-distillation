@@ -204,8 +204,7 @@ def matmul_shape(left: Shape, right: Shape) -> Shape:
 def per_axis_shape(selection: ast.expr, length: int) -> Shape:
 
     if is_integer_literal(selection):
-        if (index := exract_integer_literal(selection)) is None:
-            raise ValueError("Not a valid integer slice.")
+        index = exract_integer_literal(selection)
         if -length <= index < length:
             return ()
         else:
@@ -216,14 +215,11 @@ def per_axis_shape(selection: ast.expr, length: int) -> Shape:
         upper = None
         if selection.upper is not None:
             upper = exract_integer_literal(selection.upper)
-            if upper is None:
-                raise ValueError("Slice upper bound must be an integer.")
 
         lower = None
         if selection.lower is not None:
             lower = exract_integer_literal(selection.lower)
-            if lower is None:
-                raise ValueError("Slice lower bound must be an integer.")
+
         start, stop, step = slice(lower, upper).indices(length)
         return (len(range(start, stop, step)),)
     else:
@@ -356,6 +352,18 @@ def infer_shape(node: ast.AST, symbols: dict[str, Symbol]) -> Shape:
         )
 
 
+def read_expression(
+    source: str, symbols: dict[str, Symbol], name: str
+) -> tuple[ast.expr, Shape]:
+    tree = parse_expr(source)
+    if errors := validate_tree(tree, symbols):
+        raise ValueError(
+            f"Invalid expression for {name} {source!r}: " + "; ".join(errors)
+        )
+    shape = infer_shape(tree, symbols)
+    return tree, shape
+
+
 def validate_dynamics(
     dynamics: dict[str, str],
     states: dict[str, State],
@@ -372,10 +380,8 @@ def validate_dynamics(
     equations = {}
 
     for state, derivative in dynamics.items():
-        tree = parse_expr(derivative)
-        if errors := validate_tree(tree, symbols):
-            raise ValueError(f"Invalid dynamics for {state!r}: " + "; ".join(errors))
-        if (shape := infer_shape(tree, symbols)) != states[state].shape:
+        tree, shape = read_expression(derivative, symbols, state)
+        if shape != states[state].shape:
             raise ValueError(
                 f"Dynamics for {state!r}: "
                 f"expected shape {states[state].shape}, got {shape}"
@@ -390,13 +396,7 @@ def validate_outputs(
     equations = {}
 
     for output, expression in outputs.items():
-        tree = parse_expr(expression)
-        if errors := validate_tree(tree, symbols):
-            raise ValueError(
-                f"Invalid output equations for {output!r}: " + "; ".join(errors)
-            )
-        shape = infer_shape(tree, symbols)
-        equations[output] = (tree, shape)
+        equations[output] = read_expression(expression, symbols, output)
     return equations
 
 

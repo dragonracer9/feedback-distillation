@@ -1,4 +1,3 @@
-from ast import parse
 from pathlib import Path
 
 import yaml
@@ -7,7 +6,6 @@ from .config import load_conf, read_value
 from .type_definitions import (
     Endpoint,
     Experiment,
-    InstanceValues,
     Model,
     NumericValue,
     Values,
@@ -37,7 +35,7 @@ def read_experiment(
     )
 
 
-def setup_experiment(experiment: Experiment):
+def validate_input_sources(experiment: Experiment):
     connected = {destination for _, destination in experiment.connections.items()}
 
     fixed = {

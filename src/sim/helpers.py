@@ -1,6 +1,6 @@
 import ast
 
-from .definitions import Shape
+from .type_definitions import Shape
 
 
 def is_scalar(shape: Shape) -> bool:

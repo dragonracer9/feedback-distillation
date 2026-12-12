@@ -2,8 +2,9 @@ import ast
 
 import numpy as np
 
-from .definitions import FUNCTION_IMPLEMENTATIONS, NumericValue
+from .definitions import FUNCTION_IMPLEMENTATIONS
 from .helpers import exract_integer_literal, is_integer_literal
+from .type_definitions import NumericValue
 
 
 def evaluate_call(node: ast.Call, values: dict[str, NumericValue]) -> NumericValue:

@@ -1,11 +1,5 @@
-import ast
-from dataclasses import dataclass
-
 import numpy as np
-from numpy.typing import NDArray
 from scipy.special import expit
-
-type NumericValue = float | NDArray[np.float64]
 
 ALLOWED_FUNCTIONS = {
     "sqrt": 1,
@@ -94,40 +88,3 @@ FUNCTION_IMPLEMENTATIONS = {
     "norm_l1": lambda x: np.linalg.norm(x, ord=1),
     "norm_l2": lambda x: np.linalg.norm(x, ord=2),
 }
-
-
-@dataclass
-class State:
-    shape: tuple[int, ...]
-
-
-@dataclass
-class Input:
-    shape: tuple[int, ...]
-
-
-@dataclass
-class Parameter:
-    shape: tuple[int, ...]
-    value: NumericValue | None = None
-
-
-@dataclass
-class Constant:
-    shape: tuple[int, ...]
-    value: NumericValue
-
-
-@dataclass
-class Model:
-    states: dict[str, State]
-    inputs: dict[str, Input]
-    parameters: dict[str, Parameter]
-    constants: dict[str, Constant]
-    dynamics: dict[str, ast.expr]
-    outputs: dict[str, tuple[ast.expr, Shape]]
-
-
-type Symbol = State | Input | Parameter | Constant
-
-type Shape = tuple[int, ...]

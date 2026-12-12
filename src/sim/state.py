@@ -3,7 +3,7 @@ from math import prod
 import numpy as np
 import numpy.typing as npt
 
-from .definitions import Model, NumericValue, State
+from .type_definitions import Model, NumericValue, State
 from .evaluate import evaluate
 
 

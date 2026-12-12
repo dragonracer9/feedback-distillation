@@ -1,18 +1,17 @@
 import ast
 
-from .definitions import (
-    ALLOWED_FUNCTIONS,
-    UNARY_ELEMENTWISE_FUNCTIONS,
-    Shape,
-    State,
-    Symbol,
-)
+from .definitions import ALLOWED_FUNCTIONS, UNARY_ELEMENTWISE_FUNCTIONS
 from .helpers import (
     exract_integer_literal,
     is_integer_literal,
     is_mat,
     is_scalar,
     is_vec,
+)
+from .type_definitions import (
+    Shape,
+    State,
+    Symbol,
 )
 
 

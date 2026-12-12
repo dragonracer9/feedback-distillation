@@ -4,8 +4,16 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from .definitions import Constant, Input, Model, NumericValue, Parameter, State, Symbol
 from .parser import validate_dynamics, validate_outputs
+from .type_definitions import (
+    Constant,
+    Input,
+    Model,
+    NumericValue,
+    Parameter,
+    State,
+    Symbol,
+)
 
 
 def read_value(raw_value, shape: tuple) -> NumericValue:

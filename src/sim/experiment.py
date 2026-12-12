@@ -102,14 +102,13 @@ def read_initial_states(
         shapes = {name: state.shape for name, state in model.states.items()}
         initial_state = raw["systems"][name].get("initial_state", {})
 
-        if initial_state.keys() != model.states.keys():
-            extra = initial_state.keys() - model.states.keys()
-            missing = model.states.keys() - initial_state.keys()
-            if missing or extra:
-                raise ValueError(
-                    f"Missing initial states: {sorted(missing)}; "
-                    f"unknown states: {sorted(extra)}"
-                )
+        extra = initial_state.keys() - model.states.keys()
+        missing = model.states.keys() - initial_state.keys()
+        if missing or extra:
+            raise ValueError(
+                f"Missing initial states: {sorted(missing)}; "
+                f"unknown states: {sorted(extra)}"
+            )
 
         values: dict[str, NumericValue] = {}
         for state_name, state in initial_state.items():
@@ -199,10 +198,9 @@ def read_fixed_inputs(models, raw):
         shapes = {name: value.shape for name, value in model.inputs.items()}
         inputs = raw["systems"][name].get("inputs", {})
 
-        if inputs.keys() != model.inputs.keys():
-            extra = inputs.keys() - model.inputs.keys()
-            if extra:
-                raise ValueError(f"Unknown inputs: {sorted(extra)}")
+        extra = inputs.keys() - model.inputs.keys()
+        if extra:
+            raise ValueError(f"Unknown inputs: {sorted(extra)}")
 
         values: Values = {}
         for input_name, value in inputs.items():

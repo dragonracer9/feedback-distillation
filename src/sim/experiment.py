@@ -1,8 +1,20 @@
 from pathlib import Path
 
-import yaml
+from sim.definitions import (
+    CONNECTION_ALLOWED_FIELDS,
+    CONNECTION_REQUIRED_FIELDS,
+    EXPERIMENT_ALLOWED_FIELDS,
+    EXPERIMENT_REQUIRED_FIELDS,
+    INSTANCE_ALLOWED_FIELDS,
+    INSTANCE_REQUIRED_FIELDS,
+    SIMULATION_ALLOWED_FIELDS,
+    SIMULATION_REQUIRED_FIELDS,
+    SOLVER_ALLOWED_FIELDS,
+    SOLVER_REQUIRED_FIELDS,
+)
 
-from .config import load_conf, read_float, read_value
+from .config import load_conf, read_float, read_value, validate_keys
+from .yaml_loader import load_yaml
 from .type_definitions import (
     Endpoint,
     Experiment,
@@ -19,7 +31,11 @@ def read_experiment(
     path = path.resolve()
 
     with path.open() as file:
-        raw = yaml.safe_load(file)
+        raw = load_yaml(file)
+
+    validate_keys(
+        raw, EXPERIMENT_ALLOWED_FIELDS, EXPERIMENT_REQUIRED_FIELDS, f"experiment@{path}"
+    )
 
     models = read_models(raw, path)
     experiment_params = override_params(models, raw)
@@ -42,10 +58,20 @@ def read_experiment(
 
 def read_experiment_settings(raw: dict) -> SimSettings:
     settings = raw["simulation"]
+    validate_keys(
+        settings, SIMULATION_ALLOWED_FIELDS, SIMULATION_REQUIRED_FIELDS, "simulation"
+    )
+
     start = read_float(settings["start"])
     stop = read_float(settings["stop"])
     sample_dt = read_float(settings["sample_dt"])
     solver_settings = settings["solver"]
+    validate_keys(
+        solver_settings,
+        SOLVER_ALLOWED_FIELDS,
+        SOLVER_REQUIRED_FIELDS,
+        "simulation.solver",
+    )
     solver_method = solver_settings["method"]
     atol = read_float(solver_settings["atol"])
     rtol = read_float(solver_settings["rtol"])
@@ -114,14 +140,12 @@ def override_params(models: dict[str, Model], raw: dict):
     experiment_params = {}
     for name, model in models.items():
         shapes = {name: parameter.shape for name, parameter in model.parameters.items()}
-        difference = sorted(
-            raw["systems"][name].get("parameters", {}).keys() - model.parameters.keys()
+        validate_keys(
+            raw["systems"][name].get("parameters", {}),
+            frozenset(model.parameters),
+            frozenset(),
+            f"systems.{name}.parameters",
         )
-        if difference:
-            raise ValueError(
-                f"Parameter override list does not match model defined parameter"
-                f"list. Diff: {difference}"
-            )
         overrides = read_experiment_params(raw["systems"][name], shapes)
 
         defaults = {name: value.value for name, value in model.parameters.items()}
@@ -141,13 +165,13 @@ def read_initial_states(
         shapes = {name: state.shape for name, state in model.states.items()}
         initial_state = raw["systems"][name].get("initial_state", {})
 
-        extra = initial_state.keys() - model.states.keys()
-        missing = model.states.keys() - initial_state.keys()
-        if missing or extra:
-            raise ValueError(
-                f"Missing initial states: {sorted(missing)}; "
-                f"unknown states: {sorted(extra)}"
-            )
+        state_names = frozenset(model.states)
+        validate_keys(
+            initial_state,
+            state_names,
+            state_names,
+            f"systems.{name}.initial_state",
+        )
 
         values: dict[str, NumericValue] = {}
         for state_name, state in initial_state.items():
@@ -160,7 +184,22 @@ def read_initial_states(
 def read_models(raw: dict, path: Path) -> dict[str, Model]:
     models: dict[str, Model] = {}
 
-    for name, settings in raw["systems"].items():
+    systems = raw["systems"]
+    if not isinstance(systems, dict):
+        raise TypeError("systems: expected a mapping")
+    if any(not isinstance(name, str) for name in systems):
+        raise TypeError("systems: expected string keys")
+
+    for name, settings in systems.items():
+        validate_keys(
+            settings,
+            INSTANCE_ALLOWED_FIELDS,
+            INSTANCE_REQUIRED_FIELDS,
+            f"systems.{name}",
+        )
+        model = settings["model"]
+        if not isinstance(model, str):
+            raise TypeError(f"systems.{name}.model (path): expected string.")
         model_path = path.parent / settings["model"]
         models[name] = load_conf(model_path)
 
@@ -170,6 +209,8 @@ def read_models(raw: dict, path: Path) -> dict[str, Model]:
 def parse_connection(connection: dict[str, str]) -> tuple[Endpoint, Endpoint]:
     source = connection["from"]
     destination = connection["to"]
+    if not (isinstance(source, str) and isinstance(destination, str)):
+        raise TypeError("connections: expected string connections")
     output = source.split(".")
     destination_port = destination.split(".")
 
@@ -195,8 +236,17 @@ def parse_connection(connection: dict[str, str]) -> tuple[Endpoint, Endpoint]:
 
 def read_connections(models: dict[str, Model], raw: dict) -> dict[Endpoint, Endpoint]:
     raw_connections: list[dict[str, str]] = raw.get("connections", [])
+    if not isinstance(raw_connections, list):
+        raise TypeError("connections: expected a list")
+
     connections: dict[Endpoint, Endpoint] = {}
-    for connection in raw_connections:
+    for idx, connection in enumerate(raw_connections):
+        validate_keys(
+            connection,
+            CONNECTION_ALLOWED_FIELDS,
+            CONNECTION_REQUIRED_FIELDS,
+            f"connections.{idx}",
+        )
         output, destination_port = parse_connection(connection)
 
         # info(f"from {out_model}: {output} to {in_model}: {input}") #TODO: should add logging to the whole thing
@@ -234,9 +284,12 @@ def read_fixed_inputs(models, raw):
         shapes = {name: value.shape for name, value in model.inputs.items()}
         inputs = raw["systems"][name].get("inputs", {})
 
-        extra = inputs.keys() - model.inputs.keys()
-        if extra:
-            raise ValueError(f"Unknown inputs: {sorted(extra)}")
+        validate_keys(
+            inputs,
+            frozenset(model.inputs),
+            frozenset(),
+            f"systems.{name}.inputs",
+        )
 
         values: Values = {}
         for input_name, value in inputs.items():

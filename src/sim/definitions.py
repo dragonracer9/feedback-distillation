@@ -88,3 +88,67 @@ FUNCTION_IMPLEMENTATIONS = {
     "norm_l1": lambda x: np.linalg.norm(x, ord=1),
     "norm_l2": lambda x: np.linalg.norm(x, ord=2),
 }
+
+MODEL_ALLOWED_FIELDS = frozenset(
+    {
+        "states",
+        "inputs",
+        "parameters",
+        "constants",
+        "dynamics",
+        "outputs",
+    }
+)
+MODEL_REQUIRED_FIELDS = frozenset()
+
+STATE_ALLOWED_FIELDS = frozenset({"shape"})
+STATE_REQUIRED_FIELDS = STATE_ALLOWED_FIELDS
+
+INPUT_ALLOWED_FIELDS = frozenset({"shape"})
+INPUT_REQUIRED_FIELDS = INPUT_ALLOWED_FIELDS
+
+PARAMETER_ALLOWED_FIELDS = frozenset({"shape", "value"})
+PARAMETER_REQUIRED_FIELDS = frozenset({"shape"})
+
+CONSTANT_ALLOWED_FIELDS = frozenset({"shape", "value"})
+CONSTANT_REQUIRED_FIELDS = CONSTANT_ALLOWED_FIELDS
+
+EXPERIMENT_ALLOWED_FIELDS = frozenset(
+    {
+        "version",
+        "shared",
+        "systems",
+        "connections",
+        "simulation",
+    }
+)
+EXPERIMENT_REQUIRED_FIELDS = frozenset({"systems", "simulation"})
+
+INSTANCE_ALLOWED_FIELDS = frozenset(
+    {
+        "model",
+        "parameters",
+        "initial_state",
+        "inputs",
+    }
+)
+INSTANCE_REQUIRED_FIELDS = frozenset({"model"})
+
+CONNECTION_ALLOWED_FIELDS = frozenset({"from", "to"})
+CONNECTION_REQUIRED_FIELDS = CONNECTION_ALLOWED_FIELDS
+
+SIMULATION_ALLOWED_FIELDS = frozenset(
+    {
+        "start",
+        "stop",
+        "sample_dt",
+        "solver",
+    }
+)
+SIMULATION_REQUIRED_FIELDS = SIMULATION_ALLOWED_FIELDS
+
+SOLVER_ALLOWED_FIELDS = frozenset({"method", "rtol", "atol"})
+SOLVER_REQUIRED_FIELDS = SOLVER_ALLOWED_FIELDS
+
+REFERENCE_ALLOWED_FIELDS = frozenset({"ref"})
+REFERENCE_REQUIRED_FIELDS = REFERENCE_ALLOWED_FIELDS

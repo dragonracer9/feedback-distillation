@@ -59,7 +59,7 @@ def read_float(raw_value) -> float:
     result = float(raw_value)
     if not math.isfinite(result):
         raise ValueError("Nonfinite number received")
-    return float(raw_value)
+    return result
 
 
 def read_config(path):

@@ -29,7 +29,7 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
             errors.append(f"Unknown expression of type {type(node)}.")
 
         def visit_Constant(self, node: ast.Constant) -> None:
-            if not type(node.value) in (int, float, complex):
+            if not type(node.value) in (int, float):
                 errors.append(
                     f"Constant of type {type(node.value).__name__} at node {node.lineno}"
                     f":{node.col_offset+1} unsupported"  # %% [markdown] does this identify the node?

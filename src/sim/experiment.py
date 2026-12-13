@@ -14,7 +14,6 @@ from sim.definitions import (
 )
 
 from .config import load_conf, read_float, read_value, validate_keys
-from .yaml_loader import load_yaml
 from .type_definitions import (
     Endpoint,
     Experiment,
@@ -23,6 +22,7 @@ from .type_definitions import (
     SimSettings,
     Values,
 )
+from .yaml_loader import load_yaml
 
 
 def read_experiment(
@@ -183,6 +183,7 @@ def read_initial_states(
 
 def read_models(raw: dict, path: Path) -> dict[str, Model]:
     models: dict[str, Model] = {}
+    cache: dict[Path, Model] = {}
 
     systems = raw["systems"]
     if not isinstance(systems, dict):
@@ -200,8 +201,10 @@ def read_models(raw: dict, path: Path) -> dict[str, Model]:
         model = settings["model"]
         if not isinstance(model, str):
             raise TypeError(f"systems.{name}.model (path): expected string.")
-        model_path = path.parent / settings["model"]
-        models[name] = load_conf(model_path)
+        model_path = (path.parent / settings["model"]).resolve()
+        if model_path not in cache:
+            cache[model_path] = load_conf(model_path)
+        models[name] = cache[model_path]
 
     return models
 

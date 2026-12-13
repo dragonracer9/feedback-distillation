@@ -3,65 +3,51 @@ from math import prod
 import numpy as np
 import numpy.typing as npt
 
-from .type_definitions import Model, NumericValue, State
-from .evaluate import evaluate
+from .type_definitions import (
+    Experiment,
+    InstanceValues,
+    StateKey,
+)
 
 
 def build_state_layout(
-    states: dict[str, State],
-) -> tuple[dict[str, slice], int]:
-    layout: dict[str, slice] = {}
-    offset = 0
+    experiment: Experiment,
+) -> tuple[dict[StateKey, slice], int]:
+    layout: dict[StateKey, slice] = {}
+    offset: int = 0
 
-    for name, state in states.items():
-        size = prod(state.shape)
-        layout[name] = slice(offset, offset + size)
-        offset += size
+    for instance_name, model in experiment.models.items():
+        for name, state in model.states.items():
+            size = prod(state.shape)
+            layout[(instance_name, name)] = slice(offset, offset + size)
+            offset += size
 
     return layout, offset
 
 
 def unpack_states(
     x: npt.NDArray[np.float64],
-    states: dict[str, State],
-    layout: dict[str, slice],
-) -> dict[str, NumericValue]:
-    unpacked: dict[str, NumericValue] = {}
-    for name, state in states.items():
-        value = x[layout[name]].reshape(state.shape)
-        unpacked[name] = float(value.item()) if state.shape == () else value
+    layout: dict[StateKey, slice],
+    experiment: Experiment,
+) -> InstanceValues:
+    unpacked: InstanceValues = {name: {} for name in experiment.models}
+    for (instance_name, state_name), location in layout.items():
+        state = experiment.models[instance_name].states[state_name]
+        value = x[location].reshape(state.shape)
+        unpacked[instance_name][state_name] = (
+            float(value.item()) if state.shape == () else value
+        )
     return unpacked
 
 
 def pack_states(
-    values: dict[str, NumericValue],
-    states: dict[str, State],
-    layout: dict[str, slice],
+    values: InstanceValues,
+    layout: dict[StateKey, slice],
     size: int,
 ) -> npt.NDArray[np.float64]:
     packed = np.empty(size, dtype=np.float64)
 
-    for name in states:
-        value = np.asarray(values[name], dtype=np.float64)
-        packed[layout[name]] = value.reshape(-1)
+    for (instance_name, state_name), location in layout.items():
+        value = np.asarray(values[instance_name][state_name], dtype=np.float64)
+        packed[location] = value.reshape(-1)
     return packed
-
-
-def make_rhs(
-    model: Model,
-    fixed_values: dict[str, NumericValue],
-):
-    layout, size = build_state_layout(model.states)
-
-    def rhs(t: float, x: npt.NDArray[np.float64]):
-        states = unpack_states(x, model.states, layout)
-        values = fixed_values | states
-
-        derivatives = {
-            name: evaluate(expression, values)
-            for name, expression in model.dynamics.items()
-        }
-
-        return pack_states(derivatives, model.states, layout, size)
-
-    return rhs

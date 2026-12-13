@@ -7,6 +7,7 @@ from numpy.typing import NDArray
 type NumericValue = float | NDArray[np.float64]
 type Symbol = State | Input | Parameter | Constant
 type Shape = tuple[int, ...]
+type StateKey = tuple[str, str]
 type Endpoint = tuple[str, str]
 type Values = dict[str, NumericValue]
 type InstanceValues = dict[str, Values]

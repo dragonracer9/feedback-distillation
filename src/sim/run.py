@@ -5,7 +5,7 @@ from scipy.integrate import solve_ivp
 
 from .config import load_conf
 from .state import (
-    build_state_layout,
+    build_model_state_layout,
     make_rhs,
     pack_states,
     unpack_states,
@@ -14,7 +14,7 @@ from .state import (
 
 def main() -> None:
     model = load_conf(Path("./conf.yaml"))
-    layout, size = build_state_layout(model.states)
+    layout, size = build_model_state_layout(model.states)
 
     consts = {name: constant.value for name, constant in model.constants.items()}
     for name, parameter in model.parameters.items():

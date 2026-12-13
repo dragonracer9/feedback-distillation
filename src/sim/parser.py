@@ -1,6 +1,6 @@
 import ast
 
-from .definitions import ALLOWED_FUNCTIONS, FUNCTIONS, UNARY_ELEMENTWISE_FUNCTIONS
+from .definitions import FUNCTIONS, UNARY_ELEMENTWISE_FUNCTIONS
 from .helpers import (
     exract_integer_literal,
     is_integer_literal,

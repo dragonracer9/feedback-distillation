@@ -2,7 +2,7 @@ import ast
 
 import numpy as np
 
-from .definitions import FUNCTION_IMPLEMENTATIONS, FUNCTIONS
+from .definitions import FUNCTIONS
 from .helpers import exract_integer_literal, is_integer_literal
 from .type_definitions import NumericValue
 

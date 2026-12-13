@@ -2,12 +2,13 @@ from pathlib import Path
 
 import yaml
 
-from .config import load_conf, read_value
+from .config import load_conf, read_float, read_value
 from .type_definitions import (
     Endpoint,
     Experiment,
     Model,
     NumericValue,
+    SimSettings,
     Values,
 )
 
@@ -25,6 +26,7 @@ def read_experiment(
     initial_states = read_initial_states(models, raw)
     connections = read_connections(models, raw)
     fixed_inputs = read_fixed_inputs(models, raw)
+    settings = read_experiment_settings(raw)
 
     experiment = Experiment(
         models=models,
@@ -32,9 +34,45 @@ def read_experiment(
         initial_states=initial_states,
         connections=connections,
         fixed_inputs=fixed_inputs,
+        settings=settings,
     )
     validate_input_sources(experiment)
     return experiment
+
+
+def read_experiment_settings(raw: dict) -> SimSettings:
+    settings = raw["simulation"]
+    start = read_float(settings["start"])
+    stop = read_float(settings["stop"])
+    sample_dt = read_float(settings["sample_dt"])
+    solver_settings = settings["solver"]
+    solver_method = solver_settings["method"]
+    atol = read_float(solver_settings["atol"])
+    rtol = read_float(solver_settings["rtol"])
+
+    if sample_dt <= 0:
+        raise ValueError(f"Require strictly positive sample_dt, got {sample_dt}")
+    if atol <= 0 or rtol <= 0:
+        raise ValueError(f"Require strictly positive atol and rtol, got {atol}, {rtol}")
+
+    if stop <= start:
+        raise ValueError(
+            "Cannot simulate non-positive time interval "
+            f"{stop-start}. Stop must be strictly greater "
+            f"than start, got {start} to {stop}"
+        )
+
+    if solver_method != "RK45":
+        raise NotImplementedError(f"Expected solver method RK45, got {solver_method}")
+
+    return SimSettings(
+        start=start,
+        stop=stop,
+        sample_dt=sample_dt,
+        method=solver_method,
+        rtol=rtol,
+        atol=atol,
+    )
 
 
 def validate_input_sources(experiment: Experiment):

@@ -1,4 +1,5 @@
 import ast
+import math
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +29,15 @@ def read_value(raw_value, shape: tuple) -> NumericValue:
         raise ValueError("Expected finite numeric values.")
 
     return value.item() if shape == () else value
+
+
+def read_float(raw_value) -> float:
+    if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+        raise TypeError("Expected a real integer or float.")
+    result = float(raw_value)
+    if not math.isfinite(result):
+        raise ValueError("Nonfinite number received")
+    return float(raw_value)
 
 
 def read_config(path):

@@ -52,3 +52,14 @@ class Experiment:
     initial_states: InstanceValues
     connections: dict[Endpoint, Endpoint]
     fixed_inputs: InstanceValues
+    settings: SimSettings
+
+
+@dataclass
+class SimSettings:
+    start: float
+    stop: float
+    sample_dt: float
+    method: str
+    rtol: float
+    atol: float

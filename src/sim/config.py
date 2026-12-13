@@ -94,10 +94,3 @@ def load_conf(path: Path) -> Model:
         dynamics=equations,
         outputs=outputs,
     )
-
-
-if __name__ == "__main__":
-    model = load_conf(Path("conf.yaml"))
-    print(model.states["position"].shape)  # (3,)
-    print(model.parameters["mass"].value)  # 1.0
-    print(ast.dump(model.dynamics["velocity"]))  # force / mass AST

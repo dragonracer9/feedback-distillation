@@ -398,8 +398,3 @@ def validate_outputs(
     for output, expression in outputs.items():
         equations[output] = read_expression(expression, symbols, output)
     return equations
-
-
-if __name__ == "__main__":  # debugging help
-    for source in ("velocity[0]", "velocity[0:2]", "A[0, 1]"):
-        print(ast.dump(parse_expr(source), indent=2))

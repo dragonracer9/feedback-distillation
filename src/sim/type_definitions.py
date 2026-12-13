@@ -1,5 +1,7 @@
 import ast
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -33,6 +35,12 @@ class Parameter:
 class Constant:
     shape: Shape
     value: NumericValue
+
+
+@dataclass
+class Function:
+    num_args: int
+    impl: Callable[..., Any]
 
 
 @dataclass

@@ -1,6 +1,6 @@
 import ast
 
-from .definitions import ALLOWED_FUNCTIONS, UNARY_ELEMENTWISE_FUNCTIONS
+from .definitions import ALLOWED_FUNCTIONS, FUNCTIONS, UNARY_ELEMENTWISE_FUNCTIONS
 from .helpers import (
     exract_integer_literal,
     is_integer_literal,
@@ -82,13 +82,13 @@ def validate_tree(tree: ast.AST, symbols: dict[str, Symbol]):
                 errors.append(error)
                 return
 
-            if not node.func.id in ALLOWED_FUNCTIONS:
+            if not node.func.id in FUNCTIONS:
                 errors.append(
                     f"Unknown function of type {node.func.id} at {node.lineno}:{node.col_offset+1}."
                 )
-            elif len(node.args) != ALLOWED_FUNCTIONS[node.func.id]:
+            elif len(node.args) != FUNCTIONS[node.func.id].num_args:
                 errors.append(
-                    f"{node.func.id} expects {ALLOWED_FUNCTIONS[node.func.id]} arguments, "
+                    f"{node.func.id} expects {FUNCTIONS[node.func.id].num_args} arguments, "
                     f"got {len(node.args)}"
                 )
             if node.keywords:

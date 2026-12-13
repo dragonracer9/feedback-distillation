@@ -2,7 +2,7 @@ import ast
 
 import numpy as np
 
-from .definitions import FUNCTION_IMPLEMENTATIONS
+from .definitions import FUNCTION_IMPLEMENTATIONS, FUNCTIONS
 from .helpers import exract_integer_literal, is_integer_literal
 from .type_definitions import NumericValue
 
@@ -11,12 +11,12 @@ def evaluate_call(node: ast.Call, values: dict[str, NumericValue]) -> NumericVal
     if not isinstance(node.func, ast.Name):
         raise TypeError("Expected a bare function name")
 
-    implementation = FUNCTION_IMPLEMENTATIONS.get(node.func.id)
-    if implementation is None:
+    function = FUNCTIONS.get(node.func.id)
+    if function is None:
         raise NotImplementedError(f"Evaluation of {node.func.id!r}")
 
     arguments = [evaluate(argument, values) for argument in node.args]
-    result = implementation(*arguments)
+    result = function.impl(*arguments)
 
     array = np.asarray(result, dtype=np.float64)
     return float(array.item()) if array.ndim == 0 else array

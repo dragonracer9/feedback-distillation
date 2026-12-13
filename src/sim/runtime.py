@@ -10,6 +10,7 @@ from sim.type_definitions import (
     InstanceValues,
     Model,
     NumericValue,
+    StateKey,
     Values,
 )
 
@@ -141,8 +142,7 @@ def output_ordering(dependencies: dict[Endpoint, set[Endpoint]]) -> list[Endpoin
     return evaluation_order
 
 
-def make_rhs(experiment: Experiment):
-    layout, size = build_state_layout(experiment)
+def make_rhs(experiment: Experiment, layout: dict[StateKey, slice], size: int):
     dependencies = dependency_collector(experiment)
     order = output_ordering(dependencies)
     routing = feed_lookup_constructor(experiment.connections)

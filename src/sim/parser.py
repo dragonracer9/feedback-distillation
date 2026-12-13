@@ -2,7 +2,7 @@ import ast
 
 from .definitions import FUNCTIONS
 from .helpers import (
-    exract_integer_literal,
+    extract_integer_literal,
     is_integer_literal,
     is_mat,
     is_scalar,
@@ -204,7 +204,7 @@ def matmul_shape(left: Shape, right: Shape) -> Shape:
 def per_axis_shape(selection: ast.expr, length: int) -> Shape:
 
     if is_integer_literal(selection):
-        index = exract_integer_literal(selection)
+        index = extract_integer_literal(selection)
         if -length <= index < length:
             return ()
         else:
@@ -214,11 +214,11 @@ def per_axis_shape(selection: ast.expr, length: int) -> Shape:
     elif isinstance(selection, ast.Slice):
         upper = None
         if selection.upper is not None:
-            upper = exract_integer_literal(selection.upper)
+            upper = extract_integer_literal(selection.upper)
 
         lower = None
         if selection.lower is not None:
-            lower = exract_integer_literal(selection.lower)
+            lower = extract_integer_literal(selection.lower)
 
         start, stop, step = slice(lower, upper).indices(length)
         return (len(range(start, stop, step)),)

@@ -29,7 +29,7 @@ def is_integer_literal(node: ast.AST) -> bool:
     return False
 
 
-def exract_integer_literal(node: ast.AST) -> int:
+def extract_integer_literal(node: ast.AST) -> int:
     if isinstance(node, ast.Constant) and type(node.value) is int:
         return int(node.value)
 

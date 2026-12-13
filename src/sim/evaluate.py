@@ -3,7 +3,7 @@ import ast
 import numpy as np
 
 from .definitions import FUNCTIONS
-from .helpers import exract_integer_literal, is_integer_literal
+from .helpers import extract_integer_literal, is_integer_literal
 from .type_definitions import NumericValue
 
 
@@ -74,15 +74,15 @@ def evaluate(node: ast.expr, values: dict[str, NumericValue]) -> NumericValue:
 
 def evaluate_selection(selection: ast.expr) -> int | slice:
     if is_integer_literal(selection):
-        return exract_integer_literal(selection)
+        return extract_integer_literal(selection)
     elif isinstance(selection, ast.Slice):
         lower = (
-            exract_integer_literal(selection.lower)
+            extract_integer_literal(selection.lower)
             if selection.lower is not None
             else None
         )
         upper = (
-            exract_integer_literal(selection.upper)
+            extract_integer_literal(selection.upper)
             if selection.upper is not None
             else None
         )

@@ -18,12 +18,9 @@ from .evaluate import evaluate
 from .state import pack_states, unpack_states
 
 
-def get_local_values(
-    experiment: Experiment, current_states: InstanceValues
-) -> InstanceValues:
+def prepare_fixed_values(experiment: Experiment) -> InstanceValues:
     values: InstanceValues = {}
     for model_name in experiment.models:
-        states = current_states[model_name]
         fixed_inputs = experiment.fixed_inputs[model_name]
         parameters = experiment.experiment_params[model_name]
         constants = {
@@ -31,7 +28,17 @@ def get_local_values(
             for name, value in experiment.models[model_name].constants.items()
         }
 
-        values[model_name] = dict(states, **fixed_inputs, **parameters, **constants)
+        values[model_name] = dict(fixed_inputs, **parameters, **constants)
+    return values
+
+
+def get_local_values(
+    fixed_values: InstanceValues, current_states: InstanceValues
+) -> InstanceValues:
+    values: InstanceValues = {}
+    for model_name in fixed_values:
+        states = current_states[model_name]
+        values[model_name] = dict(fixed_values[model_name], **states)
     return values
 
 
@@ -51,9 +58,10 @@ def output_eval(
     order: list[Endpoint],
     routing: dict[Endpoint, set[Endpoint]],
     current_states: InstanceValues,
+    fixed_values: InstanceValues,
 ) -> tuple[dict[Endpoint, NumericValue], InstanceValues]:
     results: dict[Endpoint, NumericValue] = {}
-    local_values: InstanceValues = get_local_values(experiment, current_states)
+    local_values: InstanceValues = get_local_values(fixed_values, current_states)
     for instance_name, output_name in order:
         expression, _ = experiment.models[instance_name].outputs[output_name]
         result = evaluate(expression, local_values[instance_name])
@@ -146,10 +154,11 @@ def make_rhs(experiment: Experiment, layout: dict[StateKey, slice], size: int):
     dependencies = dependency_collector(experiment)
     order = output_ordering(dependencies)
     routing = feed_lookup_constructor(experiment.connections)
+    fixed_values = prepare_fixed_values(experiment)
 
     def rhs(t: float, x: npt.NDArray[np.float64]):
         states = unpack_states(x, layout, experiment)
-        _, local_values = output_eval(experiment, order, routing, states)
+        _, local_values = output_eval(experiment, order, routing, states, fixed_values)
         dynamics_results = derivative_eval(experiment, local_values)
         return pack_states(dynamics_results, layout, size)
 

@@ -1,0 +1,22 @@
+states:
+  theta: { shape: [] }
+  omega: { shape: [] }
+
+inputs:
+  torque: { shape: [] }
+
+parameters:
+  mass: { shape: [], value: 1.0 }
+  length: { shape: [], value: 1.0 }
+  damping: { shape: [], value: 0.1 }
+
+constants:
+  gravity: { shape: [], value: 9.81 }
+
+dynamics:
+  theta: "omega"
+  omega: "-gravity / length * sin(theta) + (torque - damping * omega) / (mass * length**2)"
+
+outputs:
+  angle: "theta"
+  angular_velocity: "omega"

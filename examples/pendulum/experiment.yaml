@@ -1,0 +1,33 @@
+systems:
+  pendulum:
+    model: pendulum.yaml
+    parameters:
+      length: 0.8
+    initial_state:
+      theta: 0.5
+      omega: 0.0
+
+  controller:
+    model: pd_controller.yaml
+    parameters:
+      kp: 8.0
+      kd: 2.0
+    inputs:
+      reference: 0.0
+
+connections:
+  - from: pendulum.angle
+    to: controller.angle
+  - from: pendulum.angular_velocity
+    to: controller.angular_velocity
+  - from: controller.torque
+    to: pendulum.torque
+
+simulation:
+  start: 0.0
+  stop: 10.0
+  sample_dt: 0.02
+  solver:
+    method: RK45
+    rtol: 1.0e-8
+    atol: 1.0e-10

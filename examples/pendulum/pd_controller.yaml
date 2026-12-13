@@ -1,0 +1,15 @@
+states: {}
+
+inputs:
+  reference: { shape: [] }
+  angle: { shape: [] }
+  angular_velocity: { shape: [] }
+
+parameters:
+  kp: { shape: [], value: 5.0 }
+  kd: { shape: [], value: 1.0 }
+
+dynamics: {}
+
+outputs:
+  torque: "kp * (reference - angle) - kd * angular_velocity"

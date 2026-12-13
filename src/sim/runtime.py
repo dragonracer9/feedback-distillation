@@ -15,7 +15,7 @@ from sim.type_definitions import (
 )
 
 from .evaluate import evaluate
-from .state import build_state_layout, pack_states, unpack_states
+from .state import pack_states, unpack_states
 
 
 def get_local_values(

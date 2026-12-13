@@ -1,4 +1,7 @@
+import ast
+from collections import deque
 from pathlib import Path
+from pprint import pprint
 
 import yaml
 
@@ -26,17 +29,20 @@ def read_experiment(
     connections = read_connections(models, raw)
     fixed_inputs = read_fixed_inputs(models, raw)
 
-    return Experiment(
+    experiment = Experiment(
         models=models,
         experiment_params=experiment_params,
         initial_states=initial_states,
         connections=connections,
         fixed_inputs=fixed_inputs,
     )
+    validate_input_sources(experiment)
+    return experiment
 
 
 def validate_input_sources(experiment: Experiment):
-    connected = {destination for _, destination in experiment.connections.items()}
+
+    connected = set(experiment.connections)
 
     fixed = {
         (instance, port)
@@ -155,7 +161,6 @@ def parse_connection(connection: dict[str, str]) -> tuple[Endpoint, Endpoint]:
 def read_connections(models: dict[str, Model], raw: dict) -> dict[Endpoint, Endpoint]:
     raw_connections: list[dict[str, str]] = raw.get("connections", [])
     connections: dict[Endpoint, Endpoint] = {}
-    destinations: set[Endpoint] = set()
     for connection in raw_connections:
         output, destination_port = parse_connection(connection)
 
@@ -181,12 +186,10 @@ def read_connections(models: dict[str, Model], raw: dict) -> dict[Endpoint, Endp
             raise ValueError(
                 f"Incompatible connection shapes for {output} ({out_shape}) to {destination_port} ({in_shape})."
             )
-        if destination_port not in destinations:
-            destinations.add(destination_port)
-        else:
+        if destination_port in connections:
             raise ValueError(f"Input {destination_port} cannot be fed by two sources")
 
-        connections[output] = destination_port
+        connections[destination_port] = output
     return connections
 
 
@@ -208,5 +211,75 @@ def read_fixed_inputs(models, raw):
     return model_inputs
 
 
+def direct_input_to_output_dependencies(output: ast.AST, model: Model) -> set[str]:
+    names: set[str] = set()
+
+    class InputCollector(ast.NodeVisitor):
+        def visit_Name(self, node: ast.Name):
+            names.add(node.id)
+
+        def visit_Call(self, node: ast.Call):
+            for arg in node.args:
+                self.visit(arg)
+
+    InputCollector().visit(output)
+    inputs = set(model.inputs.keys())
+    d_terms = inputs & names
+    return d_terms
+
+
+def dependency_collector(experiment: Experiment) -> dict[Endpoint, set[Endpoint]]:
+    dependencies: dict[Endpoint, set[Endpoint]] = {}
+    for instance_name, model in experiment.models.items():
+        for output_name, (output, _) in model.outputs.items():
+            input_dependencies = direct_input_to_output_dependencies(output, model)
+            endpoints: set[Endpoint] = set()
+            for input_name in input_dependencies:
+                source_output = experiment.connections.get((instance_name, input_name))
+                if source_output is not None:
+                    endpoints.add(source_output)
+            dependencies[(instance_name, output_name)] = endpoints
+    return dependencies
+
+
+def output_ordering(dependencies: dict[Endpoint, set[Endpoint]]) -> list[Endpoint]:
+    dependents: dict[Endpoint, set[Endpoint]] = {
+        output: set() for output in dependencies
+    }
+    for dependent, sources in dependencies.items():
+        for source in sources:
+            dependents[source].add(dependent)
+
+    dependency_count = {
+        endpoint: len(sources) for endpoint, sources in dependencies.items()
+    }
+    ready: deque[Endpoint] = deque()
+    evaluation_order = []
+
+    for dependency, count in dependency_count.items():
+        if count == 0:
+            ready.append(dependency)
+    while ready:
+        output = ready.popleft()
+        evaluation_order.append(output)
+        for dependent in dependents[output]:
+            dependency_count[dependent] -= 1
+            if dependency_count[dependent] == 0:
+                ready.append(dependent)
+
+    unresolved = [output for output, count in dependency_count.items() if count > 0]
+    if unresolved:
+        raise ValueError(
+            f"Cannot order outputs: algebraic loop detected. Unresolved outputs: {unresolved}"
+        )
+    return evaluation_order
+
+
 if __name__ == "__main__":
-    read_experiment(Path("./experiment.yaml"))
+    experiment = read_experiment(Path("examples/pendulum/experiment.yaml"))
+    dependencies = dependency_collector(experiment)
+
+    pprint(experiment.experiment_params)
+    pprint(experiment.connections)
+    pprint(dependencies)
+    pprint(output_ordering(dependencies))

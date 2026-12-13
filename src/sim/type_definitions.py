@@ -41,6 +41,7 @@ class Constant:
 class Function:
     num_args: int
     impl: Callable[..., Any]
+    unary_elementwise: bool = False
 
 
 @dataclass

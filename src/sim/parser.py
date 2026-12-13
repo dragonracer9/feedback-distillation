@@ -1,6 +1,6 @@
 import ast
 
-from .definitions import FUNCTIONS, UNARY_ELEMENTWISE_FUNCTIONS
+from .definitions import FUNCTIONS
 from .helpers import (
     exract_integer_literal,
     is_integer_literal,
@@ -250,7 +250,7 @@ def subscript_shape(node: ast.Subscript, symbols: dict[str, Symbol]) -> Shape:
 
 def infer_call_shape(node: ast.Call, symbols: dict[str, Symbol]) -> Shape:
     assert isinstance(node.func, ast.Name)  # should never trigger, but silences Pyright
-    if node.func.id in UNARY_ELEMENTWISE_FUNCTIONS:
+    if FUNCTIONS[node.func.id].unary_elementwise:
         return infer_shape(
             node.args[0], symbols
         )  # Assuming the ast has been validated before

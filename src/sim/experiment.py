@@ -244,14 +244,3 @@ def read_fixed_inputs(models, raw):
 
         model_inputs[name] = values
     return model_inputs
-
-
-if __name__ == "__main__":
-    pass
-    # experiment = read_experiment(Path("examples/pendulum/experiment.yaml"))
-    # dependencies = dependency_collector(experiment)
-
-    # pprint(experiment.experiment_params)
-    # pprint(experiment.connections)
-    # pprint(dependencies)
-    # pprint(output_ordering(dependencies))

@@ -1,4 +1,3 @@
-import ast
 import math
 from pathlib import Path
 
@@ -12,14 +11,24 @@ from .type_definitions import (
     Model,
     NumericValue,
     Parameter,
+    Shape,
     State,
     Symbol,
 )
 
 
-def read_value(raw_value, shape: tuple) -> NumericValue:
-    if raw_value is None:
-        raise ValueError("Expected a numeric value, got None.")
+def read_value(raw_value, shape: Shape) -> NumericValue:
+
+    def validate_value_type(raw_value) -> None:
+        if type(raw_value) not in (int, float, list):
+            raise TypeError(
+                f"Expected either a numeric value or a list, got {type(raw_value)}"
+            )
+        if type(raw_value) == list:
+            for element in raw_value:
+                validate_value_type(element)
+
+    validate_value_type(raw_value)
 
     value = np.asarray(raw_value, dtype=np.float64)
 
@@ -51,21 +60,23 @@ def read_config(path):
         raw = yaml.safe_load(file)
 
         for name, state in raw.get("states", {}).items():
-            states[name] = State(shape=tuple(state["shape"]))
+            states[name] = State(shape=read_shape(state["shape"]))
 
         for name, input in raw.get("inputs", {}).items():
-            inputs[name] = Input(shape=tuple(input["shape"]))
+            inputs[name] = Input(shape=read_shape(input["shape"]))
 
         for name, const in raw.get("constants", {}).items():
+            shape = read_shape(const["shape"])
             constants[name] = Constant(
-                shape=tuple(const["shape"]),
-                value=read_value(const["value"], tuple(const["shape"])),
+                shape=shape,
+                value=read_value(const["value"], shape),
             )
         for name, parameter in raw.get("parameters", {}).items():
+            shape = read_shape(parameter["shape"])
             parameters[name] = Parameter(
-                shape=tuple(parameter["shape"]),
+                shape=shape,
                 value=(
-                    read_value(parameter["value"], tuple(parameter["shape"]))
+                    read_value(parameter["value"], shape)
                     if "value" in parameter
                     else None
                 ),
@@ -73,6 +84,22 @@ def read_config(path):
         dynamics = raw.get("dynamics", {})
         outputs = raw.get("outputs", {})
     return states, inputs, constants, parameters, dynamics, outputs
+
+
+def read_shape(raw: object) -> Shape:
+    if type(raw) != list:
+        raise TypeError(
+            f"Shape must be a list of integers, got shape {raw} of type {type(raw)}"
+        )
+    if len(raw) > 2:
+        raise NotImplementedError(f"Tensors are not supported yet. Got shape {raw}")
+
+    for dim in raw:
+        if type(dim) != int:
+            raise TypeError(f"Shape definitions must be integer, got {type(dim)}.")
+        if dim <= 0:
+            raise ValueError(f"Shape must be strictly positive, got {raw}: {dim}<=0")
+    return tuple(raw)
 
 
 def load_conf(path: Path) -> Model:
